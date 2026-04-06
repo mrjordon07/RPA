@@ -1,0 +1,5 @@
+{
+  "name": "InvoiceFlow AI RPA",
+  "description": "AI-powered invoice data extraction and automation dashboard using Gemini.",
+  "requestFramePermissions": []
+}

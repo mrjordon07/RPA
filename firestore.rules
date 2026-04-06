@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: invoices
+    // Document ID: auto-generated
+    // Fields:
+    //   - invoiceNumber: string (required)
+    //   - vendor: string (required)
+    //   - date: string (required, format: date)
+    //   - totalAmount: number (required, positive)
+    //   - status: string (required, enum: ['pending', 'approved', 'rejected'])
+    //   - ownerId: string (required, matches auth.uid)
+    //   - createdAt: string (required, format: date-time)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidInvoice(data) {
+      let validStatuses = ['pending', 'approved', 'rejected'];
+      return data.invoiceNumber is string && data.invoiceNumber.size() > 0 && data.invoiceNumber.size() < 100 &&
+             data.vendor is string && data.vendor.size() > 0 && data.vendor.size() < 200 &&
+             data.date is string &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.status in validStatuses &&
+             data.ownerId == request.auth.uid &&
+             (data.createdAt is timestamp || data.createdAt is string);
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidInvoice(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && isValidInvoice(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+  }
+}

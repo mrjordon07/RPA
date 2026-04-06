@@ -1,0 +1,25 @@
+{
+  "entities": {
+    "Invoice": {
+      "title": "Invoice",
+      "description": "An extracted invoice record.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "description": "The unique number of the invoice." },
+        "vendor": { "type": "string", "description": "The name of the vendor." },
+        "date": { "type": "string", "format": "date", "description": "The date of the invoice." },
+        "totalAmount": { "type": "number", "description": "The total amount of the invoice." },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"], "description": "The current status of the invoice." },
+        "ownerId": { "type": "string", "description": "The UID of the user who owns this invoice." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the record was created." }
+      },
+      "required": ["invoiceNumber", "vendor", "totalAmount", "status", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/invoices/{invoiceId}": {
+      "schema": "Invoice",
+      "description": "Collection of all invoices."
+    }
+  }
+}
