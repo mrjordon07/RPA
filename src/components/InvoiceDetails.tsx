@@ -2,33 +2,7 @@ import React from 'react';
 import { X, Clock, CheckCircle2, AlertCircle, FileText, Download, Printer, Share2, MoreVertical, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-interface LineItem {
-  description: string;
-  quantity: number;
-  unitPrice: number;
-  total: number;
-}
-
-interface StatusHistory {
-  status: 'pending' | 'approved' | 'rejected';
-  timestamp: any;
-  note?: string;
-  user: string;
-}
-
-interface Invoice {
-  id: string;
-  invoiceNumber: string;
-  vendor: string;
-  date: string;
-  totalAmount: number;
-  status: 'pending' | 'approved' | 'rejected';
-  ownerId: string;
-  createdAt: any;
-  lineItems?: LineItem[];
-  statusHistory?: StatusHistory[];
-  notes?: string;
-}
+import { Invoice } from '../types/invoice';
 
 interface InvoiceDetailsProps {
   invoice: Invoice | null;
