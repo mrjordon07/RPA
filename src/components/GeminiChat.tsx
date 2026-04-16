@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Bot, User, X, Minimize2, Maximize2, Loader2, Sparkles } from 'lucide-react';
-import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
+import { GoogleGenAI, GenerateContentResponse } from '@google/genai';
 import { motion, AnimatePresence } from 'motion/react';
+import { buildInvoiceAgentSystemPrompt, buildInvoiceHistory } from '../agents/invoiceAgent';
+import { Invoice } from '../types/invoice';
 
 interface Message {
   role: 'user' | 'model';
@@ -9,7 +11,13 @@ interface Message {
   timestamp: Date;
 }
 
-export default function GeminiChat() {
+interface GeminiChatProps {
+  invoices: Invoice[];
+  selectedInvoice: Invoice | null;
+  searchQuery: string;
+}
+
+export default function GeminiChat({ invoices, selectedInvoice, searchQuery }: GeminiChatProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [input, setInput] = useState('');
@@ -33,43 +41,45 @@ export default function GeminiChat() {
       timestamp: new Date(),
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    const nextMessages = [...messages, userMessage];
+    setMessages(nextMessages);
     setInput('');
     setIsLoading(true);
 
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      
-      // Convert our message format to Gemini's history format
-      const history = messages.map(msg => ({
-        role: msg.role,
-        parts: [{ text: msg.text }]
-      }));
 
       const chat = ai.chats.create({
-        model: "gemini-3-flash-preview",
+        model: 'gemini-3-flash-preview',
         config: {
-          systemInstruction: "You are InvoiceFlow AI, a helpful assistant specialized in invoice management, financial automation, and expense tracking. You help users understand their financial data, provide tips on invoice processing, and answer general questions about the InvoiceFlow platform. Be concise, professional, and friendly.",
+          systemInstruction: buildInvoiceAgentSystemPrompt({
+            invoices,
+            selectedInvoice,
+            searchQuery,
+          }),
         },
-        history: history,
+        history: buildInvoiceHistory(messages),
       });
 
       const response: GenerateContentResponse = await chat.sendMessage({ message: input });
-      
+
       const modelMessage: Message = {
         role: 'model',
         text: response.text || "I'm sorry, I couldn't process that request.",
         timestamp: new Date(),
       };
 
-      setMessages(prev => [...prev, modelMessage]);
+      setMessages([...nextMessages, modelMessage]);
     } catch (error) {
-      console.error("Gemini Error:", error);
-      setMessages(prev => [...prev, {
-        role: 'model',
-        text: "Sorry, I'm having trouble connecting to my brain right now. Please try again later.",
-        timestamp: new Date(),
-      }]);
+      console.error('Gemini Error:', error);
+      setMessages([
+        ...nextMessages,
+        {
+          role: 'model',
+          text: "Sorry, I'm having trouble connecting to my brain right now. Please try again later.",
+          timestamp: new Date(),
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }
@@ -95,41 +105,37 @@ export default function GeminiChat() {
         {isOpen && (
           <motion.div
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ 
-              opacity: 1, 
-              y: 0, 
+            animate={{
+              opacity: 1,
+              y: 0,
               scale: 1,
               height: isMinimized ? '64px' : '500px',
-              width: '380px'
+              width: '380px',
             }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             className="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
           >
-            {/* Header */}
             <div className="p-4 bg-blue-600 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
                   <Bot className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm">InvoiceFlow AI</h3>
+                  <h3 className="font-bold text-sm">InvoiceFlow Copilot</h3>
                   <div className="flex items-center gap-1.5">
                     <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
-                    <span className="text-[10px] text-blue-100 font-medium uppercase tracking-wider">Online</span>
+                    <span className="text-[10px] text-blue-100 font-medium uppercase tracking-wider">Context-aware</span>
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <button 
+                <button
                   onClick={() => setIsMinimized(!isMinimized)}
                   className="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
                 >
                   {isMinimized ? <Maximize2 className="w-4 h-4" /> : <Minimize2 className="w-4 h-4" />}
                 </button>
-                <button 
-                  onClick={() => setIsOpen(false)}
-                  className="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
-                >
+                <button onClick={() => setIsOpen(false)} className="p-1.5 hover:bg-white/10 rounded-lg transition-colors">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -137,33 +143,30 @@ export default function GeminiChat() {
 
             {!isMinimized && (
               <>
-                {/* Messages */}
-                <div 
-                  ref={scrollRef}
-                  className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50"
-                >
+                <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50">
                   {messages.length === 0 && (
                     <div className="text-center py-8 px-4">
                       <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3">
                         <Sparkles className="w-6 h-6" />
                       </div>
-                      <h4 className="text-sm font-bold text-slate-900 mb-1">Welcome to InvoiceFlow AI</h4>
-                      <p className="text-xs text-slate-500">Ask me anything about your invoices, expenses, or how to use the platform.</p>
+                      <h4 className="text-sm font-bold text-slate-900 mb-1">InvoiceFlow Copilot is ready</h4>
+                      <p className="text-xs text-slate-500">
+                        I can analyze your invoice health, pending workload, and vendor concentration right from the live dashboard.
+                      </p>
                     </div>
                   )}
                   {messages.map((msg, idx) => (
-                    <div 
-                      key={idx} 
-                      className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}
-                    >
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm
+                    <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-sm
                         ${msg.role === 'user' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 border border-slate-200'}`}
                       >
                         {msg.role === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                       </div>
-                      <div className={`max-w-[80%] p-3 rounded-2xl text-sm shadow-sm
-                        ${msg.role === 'user' 
-                          ? 'bg-blue-600 text-white rounded-tr-none' 
+                      <div
+                        className={`max-w-[80%] p-3 rounded-2xl text-sm shadow-sm
+                        ${msg.role === 'user'
+                          ? 'bg-blue-600 text-white rounded-tr-none'
                           : 'bg-white text-slate-700 border border-slate-100 rounded-tl-none'}`}
                       >
                         {msg.text}
@@ -180,18 +183,17 @@ export default function GeminiChat() {
                       </div>
                       <div className="bg-white border border-slate-100 p-3 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-2">
                         <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
-                        <span className="text-xs text-slate-400 font-medium italic">Thinking...</span>
+                        <span className="text-xs text-slate-400 font-medium italic">Reviewing your data...</span>
                       </div>
                     </div>
                   )}
                 </div>
 
-                {/* Input */}
                 <form onSubmit={handleSend} className="p-4 bg-white border-t border-slate-100 flex gap-2">
                   <input
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder="Type your message..."
+                    placeholder="Ask about invoice risks, approvals, or spend patterns..."
                     className="flex-1 px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                   />
                   <button

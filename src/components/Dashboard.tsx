@@ -7,33 +7,7 @@ import NewInvoiceModal from './NewInvoiceModal';
 import InvoiceDetails from './InvoiceDetails';
 import GeminiChat from './GeminiChat';
 
-interface LineItem {
-  description: string;
-  quantity: number;
-  unitPrice: number;
-  total: number;
-}
-
-interface StatusHistory {
-  status: 'pending' | 'approved' | 'rejected';
-  timestamp: any;
-  note?: string;
-  user: string;
-}
-
-interface Invoice {
-  id: string;
-  invoiceNumber: string;
-  vendor: string;
-  date: string;
-  totalAmount: number;
-  status: 'pending' | 'approved' | 'rejected';
-  ownerId: string;
-  createdAt: any;
-  lineItems?: LineItem[];
-  statusHistory?: StatusHistory[];
-  notes?: string;
-}
+import { Invoice } from '../types/invoice';
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
@@ -365,7 +339,7 @@ export default function Dashboard() {
           )}
         </div>
       </main>
-      <GeminiChat />
+      <GeminiChat invoices={invoices} selectedInvoice={selectedInvoice} searchQuery={searchQuery} />
     </div>
   );
 }
